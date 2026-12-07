@@ -1,0 +1,4 @@
+services:
+  simulator:
+    profiles:
+      - demo

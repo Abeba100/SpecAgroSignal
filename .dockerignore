@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.agents
+.codex
+sources
+*.zip
+*.rar
+__pycache__
+*.pyc
+npm-debug.log*
+deploy/runtime
+.env*
+digistar/data
+.pio
+firmware/esp32-node/include/secrets.h

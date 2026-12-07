@@ -1,0 +1,90 @@
+name: specagro-production
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: specagro
+      POSTGRES_USER: specagro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U specagro -d specagro"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+  mqtt:
+    image: eclipse-mosquitto:2
+    volumes: ["./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro", "legacy_mqtt:/mosquitto/data"]
+    # Legacy sensor broker is internal only. Real sensor traffic must enter through VPN.
+    restart: unless-stopped
+  digistar-mqtt:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./deploy/mosquitto-tls.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./deploy/runtime/passwords:/mosquitto/config/passwords:ro
+      - ./deploy/runtime/acl:/mosquitto/config/acl:ro
+      - ./deploy/runtime/certs:/mosquitto/certs:ro
+      - digistar_mqtt:/mosquitto/data
+    ports: ["8883:8883"]
+    restart: unless-stopped
+  backend:
+    build: ./backend
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg://specagro:${POSTGRES_PASSWORD}@db:5432/specagro
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?Required}
+      DEVICE_MASTER_KEY: ${DEVICE_MASTER_KEY:?Required}
+      TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:?Required}
+      DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:?Required}
+      DEMO_ENABLE_ALL_MODULES: 'false'
+      DIGISTAR_DEMO_ENABLED: 'false'
+      CORS_ORIGINS: https://${APP_DOMAIN:?Required}
+      MQTT_HOST: mqtt
+      DIGISTAR_MQTT_HOST: digistar-mqtt
+      DIGISTAR_MQTT_TLS: 'true'
+      DIGISTAR_MQTT_CA: /certs/ca.crt
+      DIGISTAR_MQTT_USERNAME: feeding-backend
+      DIGISTAR_MQTT_PASSWORD: ${FEEDING_MQTT_PASSWORD:?Required}
+    volumes: ["./deploy/runtime/certs/ca.crt:/certs/ca.crt:ro"]
+    depends_on:
+      db: {condition: service_healthy}
+      digistar-mqtt: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  gateway:
+    build: ./gateway
+    environment:
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:?Required}
+      MQTT_HOST: mqtt
+      MQTT_TOPIC_ROOT: specagro/farm-01/telemetry
+    restart: unless-stopped
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        NEXT_PUBLIC_API_URL: ''
+        NEXT_PUBLIC_WS_URL: ''
+        NEXT_PUBLIC_DEMO_ENABLED: 'false'
+    depends_on:
+      backend: {condition: service_healthy}
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Required}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config"]
+    depends_on: [frontend, backend]
+    restart: unless-stopped
+volumes:
+  postgres_data:
+  legacy_mqtt:
+  digistar_mqtt:
+  caddy_data:
+  caddy_config:

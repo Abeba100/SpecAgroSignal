@@ -1,0 +1,13 @@
+# Each customer gateway gets a different broker username and a single topic root.
+user demo-gateway
+topic write specagro/digistar/v1/3610/3610/demo-tulip-01/telemetry
+topic write specagro/digistar/v1/3610/3610/demo-tulip-01/status
+topic write specagro/digistar/v1/3610/3610/demo-tulip-01/feeding
+topic write specagro/digistar/v1/3610/3610/demo-tulip-01/alarm
+topic read specagro/digistar/v1/3610/3610/demo-tulip-01/ack
+user feeding-backend
+topic read specagro/digistar/v1/+/+/+/telemetry
+topic read specagro/digistar/v1/+/+/+/status
+topic read specagro/digistar/v1/+/+/+/feeding
+topic read specagro/digistar/v1/+/+/+/alarm
+topic write specagro/digistar/v1/+/+/+/ack
