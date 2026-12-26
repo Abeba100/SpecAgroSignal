@@ -37,3 +37,6 @@ Thumbs.db
 /smart-farm-dashboard
 /Инструкция_подключения_СпецАгроСигнал_v1.1.docx
 /Инструкция_подключения_СпецАгроСигнал_v1.1.pdf
+
+# Local generated Graphify outputs; regenerate from source.
+graphify-out/
